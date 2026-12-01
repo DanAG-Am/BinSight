@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BinSight — Know Your Waste</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+</head>
+<body>
+  <header>
+    <div class="logo">🗑️ BinSight</div>
+    <p class="tagline">Point. Classify. Dispose right.</p>
+  </header>
+
+  <!-- Stats banner -->
+  <div class="stats-banner">
+    <div class="stat-item">
+      <span class="stat-number" id="statTotal">0</span>
+      <span class="stat-label">items sorted</span>
+    </div>
+    <div class="stat-divider"></div>
+    <div class="stat-item">
+      <span class="stat-number" id="statToday">0</span>
+      <span class="stat-label">sorted today</span>
+    </div>
+    <div class="stat-divider"></div>
+    <div class="stat-item">
+      <span class="stat-number" id="statRecycled">0</span>
+      <span class="stat-label">recycled</span>
+    </div>
+  </div>
+
+  <main>
+    <!-- Upload zone -->
+    <section class="upload-section">
+      <!-- City selector -->
+      <div class="city-row">
+        <label for="citySelect">📍 Your city's rules:</label>
+        <select id="citySelect">
+          <option value="default">Generic (worldwide)</option>
+          <option value="nyc">New York City</option>
+          <option value="seattle">Seattle</option>
+          <option value="london">London</option>
+          <option value="toronto">Toronto</option>
+          <option value="sydney">Sydney</option>
+        </select>
+      </div>
+
+      <!-- Mode tabs -->
+      <div class="mode-tabs">
+        <button class="mode-tab active" data-mode="photo">📷 Photo</button>
+        <button class="mode-tab" data-mode="barcode">🔍 Barcode</button>
+        <button class="mode-tab" data-mode="bulk">🗑️ Whole Bin</button>
+      </div>
+
+      <!-- Photo mode -->
+      <div id="photoMode">
+        <div class="drop-zone" id="dropZone">
+          <span class="drop-icon">📷</span>
+          <p>Drag &amp; drop an image, or <label for="fileInput" class="file-label">browse</label></p>
+          <input type="file" id="fileInput" accept="image/*" capture="environment" hidden />
+        </div>
+        <img id="preview" class="preview hidden" alt="Preview" />
+        <button id="classifyBtn" class="btn hidden">Classify this item</button>
+      </div>
+
+      <!-- Barcode mode -->
+      <div id="barcodeMode" class="hidden">
+        <div class="barcode-input-row">
+          <input type="text" id="barcodeInput" placeholder="Enter or scan barcode (e.g. 737628064502)" />
+          <button id="barcodeBtn" class="btn">Look up</button>
+        </div>
+        <div id="barcodeResult" class="barcode-result hidden"></div>
+      </div>
+
+      <!-- Bulk bin mode -->
+      <div id="bulkMode" class="hidden">
+        <div class="drop-zone" id="bulkDropZone">
+          <span class="drop-icon">🗑️</span>
+          <p>Upload a photo of your <strong>entire bin</strong> — we'll find every item</p>
+          <label for="bulkFileInput" class="file-label">Browse</label>
+          <input type="file" id="bulkFileInput" accept="image/*" capture="environment" hidden />
+        </div>
+        <img id="bulkPreview" class="preview hidden" alt="Bin preview" />
+        <button id="bulkClassifyBtn" class="btn hidden">Analyse entire bin</button>
+        <div id="bulkResults" class="bulk-results hidden"></div>
+      </div>
+    </section>
+
+    <!-- Streak & impact dashboard -->
+    <section class="dashboard-section" id="dashboardSection">
+      <div class="streak-box">
+        <span class="streak-fire">🔥</span>
+        <span class="streak-count" id="streakCount">0</span>
+        <span class="streak-label">day streak</span>
+      </div>
+      <div class="impact-box">
+        <div class="impact-item">
+          <span class="impact-number" id="impactCO2">0</span>
+          <span class="impact-unit">kg CO₂ saved</span>
+        </div>
+        <div class="impact-item">
+          <span class="impact-number" id="impactKg">0</span>
+          <span class="impact-unit">kg diverted from landfill</span>
+        </div>
+        <div class="impact-item">
+          <span class="impact-number" id="impactPoints">0</span>
+          <span class="impact-unit">points earned</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Result card -->
+    <section class="result-card hidden" id="resultCard">
+      <div class="category-badge" id="categoryBadge"></div>
+      <h2 id="itemName"></h2>
+      <div class="confidence-bar-wrap">
+        <div class="confidence-bar" id="confidenceBar"></div>
+        <span id="confidenceLabel"></span>
+      </div>
+      <p class="reason" id="reason"></p>
+      <p class="tips" id="tips"></p>
+      <div class="feedback-row">
+        <span class="feedback-label">Was this correct?</span>
+        <button class="feedback-btn" id="thumbsUp" title="Yes">👍</button>
+        <button class="feedback-btn" id="thumbsDown" title="No — show correction">👎</button>
+        <span class="feedback-thanks hidden" id="feedbackThanks">Thanks for the feedback!</span>
+      </div>
+      <div class="correction-row hidden" id="correctionRow">
+        <span class="correction-label">What is it actually?</span>
+        <select id="correctionSelect">
+          <option value="">— select —</option>
+          <option value="Recycle">Recycle</option>
+          <option value="Landfill">Landfill</option>
+          <option value="Compost">Compost</option>
+          <option value="Hazardous">Hazardous</option>
+          <option value="Donate">Donate</option>
+        </select>
+        <button class="btn btn-sm" id="submitCorrection">Submit</button>
+      </div>
+    </section>
+
+    <!-- Map -->
+    <section class="map-section hidden" id="mapSection">
+      <h3>Nearby drop-off locations</h3>
+      <div id="map"></div>
+      <p class="map-note">Shows recycling &amp; hazardous waste sites within 5 km of your location.</p>
+    </section>
+
+    <!-- Waste log -->
+    <section class="log-section hidden" id="logSection">
+      <div class="log-header">
+        <h3>My Waste Log</h3>
+        <button class="btn btn-sm btn-ghost" id="clearLogBtn">Clear</button>
+      </div>
+      <ul class="log-list" id="logList"></ul>
+    </section>
+
+    <div class="loader hidden" id="loader">
+      <div class="spinner"></div>
+      <p>Analysing…</p>
+    </div>
+  </main>
+
+  <!-- Gamification toast -->
+  <div class="toast hidden" id="toast"></div>
+
+  <footer>
+    Built for Arbiter Hacks V1 · <a href="https://github.com" target="_blank">GitHub</a>
+  </footer>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/@zxing/library@0.21.1/umd/index.min.js"></script>
+  <script src="cityRules.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
